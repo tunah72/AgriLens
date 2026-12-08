@@ -1,8 +1,6 @@
 # End-to-End Instance Segmentation System for Coffee and Rice Leaf Disease Diagnosis
 
-[![Live Demo](https://img.shields.io/badge/Live%20Demo-agrilens--ai.duckdns.org-brightgreen?style=flat&logo=traefik)](https://agrilens-ai.duckdns.org)
-[![API Swagger](https://img.shields.io/badge/Swagger%20Docs-api.agrilens--ai.duckdns.org-009688?style=flat&logo=fastapi)](https://api.agrilens-ai.duckdns.org/docs)
-[![MLflow Dashboard](https://img.shields.io/badge/MLflow-Tracking%20Server-0194E2?style=flat&logo=mlflow)](https://mlflow.agrilens-ai.duckdns.org)
+[![Live Application](https://img.shields.io/badge/Live%20Application-agrilens--ai.duckdns.org-brightgreen?style=flat)](https://agrilens-ai.duckdns.org)
 [![K3s Kubernetes](https://img.shields.io/badge/Kubernetes-K3s%20on%20AWS%20EC2-326CE5?style=flat&logo=kubernetes)](k8s/README.md)
 [![Python 3.12](https://img.shields.io/badge/Python-3.12-3776AB?style=flat&logo=python)](https://www.python.org/)
 [![Next.js 15](https://img.shields.io/badge/Next.js-15-black?style=flat&logo=next.js)](https://nextjs.org/)
@@ -13,36 +11,20 @@ The system encompasses the complete machine learning engineering lifecycle: auto
 
 ---
 
-## 🌐 Live Production Deployment & Public Endpoints
+## AgriLens live application
 
-The complete AgriLens ecosystem is deployed on a **K3s (Kubernetes) cluster hosted on AWS EC2** with Traefik Ingress Controller and automated Let's Encrypt SSL/TLS certificates. Recruiters and technical evaluators can access and inspect each service live:
+AgriLens runs on AWS EC2 with Docker Compose. Interviewers can upload rice and coffee leaf images, view the ONNX diagnosis and segmentation overlay, and read bilingual treatment guidance. Caddy serves the frontend and FastAPI at the same HTTPS origin. Operators can reach Swagger through an SSH tunnel. [EC2 deployment guide](docs/DEPLOYMENT_EC2.md)
 
-| Service | Public Domain URL | Access | Purpose & Key Features |
-| :--- | :--- | :---: | :--- |
-| **AgriLens Web Application** | [**`agrilens-ai.duckdns.org`**](https://agrilens-ai.duckdns.org) | *Public* | **Next.js 15 Web UI**: Real-time foliar leaf diagnosis, interactive segmentation mask slider, lesion count & damage surface metrics, top-3 candidate confidence distribution, and bilingual agronomic advisory (VI/EN). |
-| **FastAPI REST API & Swagger** | [**`api.agrilens-ai.duckdns.org/docs`**](https://api.agrilens-ai.duckdns.org/docs) | *Public* | **Interactive Swagger UI**: Live API testbed, OpenAPI schema, ReDoc documentation at [`/redoc`](https://api.agrilens-ai.duckdns.org/redoc), and service health probes at [`/health`](https://api.agrilens-ai.duckdns.org/health). |
-| **MLflow Tracking Server** | [**`mlflow.agrilens-ai.duckdns.org`**](https://mlflow.agrilens-ai.duckdns.org) | *Public* | **MLOps Experiment Dashboard**: Multi-architecture benchmark runs (YOLO26-seg, RF_DETR, Mask R-CNN), training telemetry, PR curves, dataset audit logs, and INT8 quantization benchmarks. |
-| **MinIO S3 Storage Console** | [**`storage.agrilens-ai.duckdns.org`**](https://storage.agrilens-ai.duckdns.org) | *Admin* | **Object Storage Console**: Cloud-native S3 storage management for raw agricultural leaf uploads, annotated segmentation masks, and model weights. |
+1. Open [AgriLens](https://agrilens-ai.duckdns.org).
+2. Upload a [sample rice leaf](artifacts/yolo26_seg_joint/label_qa/rice_rice_0000394.jpg).
+3. Inspect the diagnosis, the segmentation overlay and the treatment guidance.
 
-> 💡 **Same-Origin API Routing:** In addition to the dedicated API subdomain, the backend is also routed via same-origin reverse proxy at [`https://agrilens-ai.duckdns.org/api`](https://agrilens-ai.duckdns.org/api) to eliminate CORS overhead for client web applications.
+To try the public API from the repository root:
 
-### 🧪 Quick Evaluation Guide for Reviewers & Recruiters
-
-Reviewers can verify model accuracy, edge serving latency, and domain guard robustness in 3 quick ways:
-
-1. **Interactive Web Testing**:
-   - Navigate to [https://agrilens-ai.duckdns.org](https://agrilens-ai.duckdns.org).
-   - Drag & drop or upload any coffee or rice leaf image (sample test images are available in [`artifacts/yolo26_seg_joint/label_qa/`](artifacts/yolo26_seg_joint/label_qa/)).
-   - Toggle the segmentation overlay slider to inspect precise lesion contours, affected surface area percentage, and treatment suggestions.
-   - **Out-of-Distribution (OOD) Test:** Upload a non-leaf specimen (e.g. document, face, flower) to see the Domain Guard reject false positives with zero hallucination.
-2. **Direct API Inference (`curl` or Swagger UI)**:
-   ```bash
-   curl -X POST "https://api.agrilens-ai.duckdns.org/api/v1/predict" \
-     -H "accept: application/json" \
-     -F "file=@artifacts/yolo26_seg_joint/label_qa/coffee_coffee_0006450.jpg"
-   ```
-3. **MLOps & Experiment Verification**:
-   - Open [https://mlflow.agrilens-ai.duckdns.org](https://mlflow.agrilens-ai.duckdns.org) to inspect live experiment parameters, mAP metrics, Precision-Recall curves, and INT8 quantization comparison runs.
+```bash
+curl -fsS -F 'file=@artifacts/yolo26_seg_joint/label_qa/rice_rice_0000394.jpg;type=image/jpeg' \
+  'https://agrilens-ai.duckdns.org/api/v1/predict?crop=rice'
+```
 
 ---
 
@@ -60,7 +42,7 @@ flowchart TB
     end
 
     subgraph Gateway["API Gateway & Reverse Proxy"]
-        Traefik["Traefik / Nginx Ingress Reverse Proxy"]
+        Ingress["Caddy on EC2 / Traefik on K3s"]
     end
 
     subgraph BackendServices["Backend Application Tier (FastAPI)"]
@@ -77,7 +59,7 @@ flowchart TB
     end
     subgraph DataTier["Storage & Persistence Tier"]
         PG[(PostgreSQL 16: Users, Images, Predictions)]
-        MinIO[(MinIO Object Storage: Raw Leaf & Annotated Masks)]
+        ObjectStorage[(S3-compatible storage: leaf images and masks)]
         Redis[(Redis 7: Caching, Rate Limiting, Token Blacklist)]
     end
 
@@ -94,8 +76,8 @@ flowchart TB
         SAM3["SAM 3 Mask Segmenter"]
     end
 
-    UI --> Traefik
-    Traefik --> API
+    UI --> Ingress
+    Ingress --> API
     API --> DomainGuard
     DomainGuard --> InferenceEngine
     InferenceEngine --> SegRenderer
@@ -110,10 +92,10 @@ flowchart TB
     CacheLimiter --> Redis
     AuthSvc --> Redis
     DBSvc --> PG
-    StorageSvc --> MinIO
+    StorageSvc --> ObjectStorage
     ExpImporter --> MLflow
     PipeLogger --> MLflow
-    Crawler --> VLM --> ReviewUI --> SAM3 --> MinIO
+    Crawler --> VLM --> ReviewUI --> SAM3 --> ObjectStorage
 ```
 
 ---
@@ -122,7 +104,7 @@ flowchart TB
 
 - **Real-Time Foliar Instance Segmentation & Visualization:** Evaluates high-resolution leaf images at $1024 \times 1024$ native resolution using an optimized **YOLO26-seg (ONNX runtime)** model. Automatically renders lesion contours, bounding boxes, and transparent colored overlays, returning lesion counts, damage surface area percentages, and annotated image URLs.
 - **Domain Guard & Out-of-Distribution (OOD) Protection:** Incorporates computer vision heuristics (HSV saturation/hue and stroke density analysis) to identify out-of-domain uploads (e.g. certificates, scanned documents, human faces, or non-plant objects). Rejects spurious predictions early and displays localized advisory warnings without generating hallucinations.
-- **Zero-Exposure Storage Architecture (Image Proxy):** Serves uploaded and annotated segmentation imagery directly via `/api/v1/images/{object_key}` backend proxy, keeping MinIO S3 object storage completely private within internal cluster networks.
+- **Zero-Exposure Storage Architecture (Image Proxy):** Serves uploaded and annotated segmentation imagery directly via `/api/v1/images/{object_key}` backend proxy, keeping the object storage service on the internal network.
 - **INT8 CPU Serving Optimization:** Post-training dynamic INT8 quantization reduces model disk size from **10.82 MB down to 3.77 MB (2.87x compression)** and cuts 2-vCPU latency down to **~163 ms** while preserving high mask fidelity (0.988 cosine similarity, 0.847 Dice score).
 - **Redis Caching & Sliding-Window Rate Limiting:** High-throughput Redis integration providing 3600s TTL caching for agricultural knowledge base lookups, sliding-window rate limiting (30 requests/minute on prediction, 10 requests/minute on authentication), and immediate JWT token blacklisting on logout.
 - **Centralized MLOps with MLflow:** Experiment tracking server on port `5001` logging multi-architecture benchmarks (YOLO26-seg, RF_DETR, Mask R-CNN), hyperparameter sweeps, epoch-by-epoch loss/mAP curves, dataset repair audits (v001 to v002), and quantization metrics.
@@ -201,7 +183,9 @@ Prior to cross-architecture benchmarking, two fine-tuning configurations were ev
 - Node.js 20+ and npm
 - Docker and Docker Compose (v2.20+)
 
-### Option A: Complete Docker Compose Stack (Recommended)
+### Option A: Local Docker Compose Stack
+
+The local examples use the upstream MinIO image. The [EC2 deployment](docs/DEPLOYMENT_EC2.md) uses RustFS on a fresh volume and serves the application through Caddy.
 
 ```bash
 # 1. Clone repository and initialize environment variables
@@ -238,41 +222,9 @@ npm install
 npm run dev
 ```
 
-### Option C: Production Kubernetes / K3s Cluster (`k8s/`)
+### Option C: Kubernetes / K3s Cluster
 
-For production deployments on AWS EC2 or bare-metal Kubernetes using K3s with Traefik Ingress and automated Let's Encrypt SSL:
-
-```bash
-# 1. Initialize namespace and secret definitions
-kubectl apply -f k8s/namespace.yaml
-kubectl apply -f k8s/secrets.yaml
-kubectl apply -f k8s/pvc.yaml
-
-# 2. Deploy persistence & MLOps infrastructure (Postgres, Redis, MinIO, MLflow)
-kubectl apply -f k8s/postgres.yaml
-kubectl apply -f k8s/redis.yaml
-kubectl apply -f k8s/minio.yaml
-kubectl apply -f k8s/mlflow.yaml
-
-# 3. Deploy AgriLens application tier (Backend & Frontend)
-kubectl apply -f k8s/backend.yaml
-kubectl apply -f k8s/frontend.yaml
-
-# 4. Configure Ingress routing & TLS Certificate Issuer (DuckDNS / Let's Encrypt)
-kubectl apply -f k8s/cluster-issuer.yaml
-kubectl apply -f k8s/ingress.yaml
-```
-
-#### Production Cluster Ingress Endpoints:
-| Service | Domain Endpoint | Target Workload | Description |
-| :--- | :--- | :--- | :--- |
-| **AgriLens Web UI** | `https://agrilens-ai.duckdns.org` | `frontend:3000` | Main diagnostic web application |
-| **Same-Origin API** | `https://agrilens-ai.duckdns.org/api` | `backend:8000` | Same-origin API routing (eliminates CORS) |
-| **Dedicated REST API** | `https://api.agrilens-ai.duckdns.org` | `backend:8000` | Standalone REST API & Swagger UI (`/docs`, `/redoc`) |
-| **MLflow Tracking UI** | `https://mlflow.agrilens-ai.duckdns.org` | `mlflow:5000` | Experiment tracking & model registry |
-| **MinIO S3 Console** | `https://storage.agrilens-ai.duckdns.org` | `minio:9001` | S3 object storage management console |
-
-For in-depth Kubernetes architecture details, persistent volume configurations, and custom domain setup, refer to [`k8s/README.md`](k8s/README.md).
+For a separate Kubernetes deployment using Traefik, see the [K3s guide](k8s/README.md).
 
 ### 6.1. Logging Experiments & Benchmarks to MLflow
 
@@ -286,9 +238,9 @@ uv run python scripts/import_experiments_to_mlflow.py --tracking-uri http://loca
 uv run python scripts/log_mlflow_pipeline.py --tracking-uri http://localhost:5001
 ```
 
-### 6.2. Production AWS EC2 Deployment
+### 6.2. AWS EC2 Deployment
 
-For step-by-step guidance on provisioning an AWS EC2 instance (Ubuntu 24.04), configuring Security Groups, environment variables, Nginx reverse proxy, and Let's Encrypt SSL, refer to the [AWS EC2 Production Deployment Guide](docs/DEPLOYMENT_EC2.md).
+The [AWS EC2 deployment guide](docs/DEPLOYMENT_EC2.md) covers Elastic IP, DuckDNS, Caddy HTTPS, the Compose override, and private Swagger access.
 
 ---
 

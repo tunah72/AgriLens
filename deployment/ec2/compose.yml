@@ -1,0 +1,49 @@
+services:
+  frontend:
+    build:
+      args:
+        NEXT_PUBLIC_API_BASE_URL: /api/v1
+    ports: !reset []
+  backend:
+    ports: !override
+      - '127.0.0.1:8000:8000'
+    environment:
+      FORWARDED_ALLOW_IPS: '*'
+      SECRET_KEY: ${SECRET_KEY:?Set SECRET_KEY in .env}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+  postgres:
+    ports: !reset []
+  redis:
+    ports: !reset []
+  minio:
+    image: rustfs/rustfs:1.0.7
+    ports: !reset []
+    command: ['rustfs']
+    environment: !override
+      RUSTFS_ACCESS_KEY: ${MINIO_USER:?Set MINIO_USER in .env}
+      RUSTFS_SECRET_KEY: ${MINIO_PASSWORD:?Set MINIO_PASSWORD in .env}
+      RUSTFS_CONSOLE_ENABLE: 'false'
+    volumes: !override
+      - rustfs_data:/data
+    healthcheck:
+      test: ['CMD', 'curl', '-fsS', 'http://localhost:9000/health']
+  mlflow:
+    profiles: ['mlops']
+    ports: !reset []
+  caddy:
+    image: caddy:2
+    environment:
+      AGRILENS_DOMAIN: ${AGRILENS_DOMAIN:?Set AGRILENS_DOMAIN in .env}
+    ports:
+      - '80:80'
+      - '443:443'
+    volumes:
+      - ./deployment/ec2/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    restart: unless-stopped
+
+volumes:
+  rustfs_data:
+  caddy_data:
+  caddy_config:

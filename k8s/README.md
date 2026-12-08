@@ -2,6 +2,8 @@
 
 Production-grade Kubernetes manifests for deploying the complete **AgriLens** end-to-end foliar leaf disease instance segmentation platform on **K3s** (lightweight Kubernetes) hosted on AWS EC2 (x86_64 or Graviton ARM64) or on-premises servers.
 
+The live AgriLens application uses the [single-instance Docker Compose deployment](../docs/DEPLOYMENT_EC2.md). Use a separate hostname in the Kubernetes ingress and TLS configuration when deploying alongside the live application.
+
 ---
 
 ## 1. Architecture on Kubernetes
